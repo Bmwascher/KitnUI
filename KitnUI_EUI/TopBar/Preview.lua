@@ -15,7 +15,7 @@ local Get = ns.TopBar.Get
 
 local STAGE_PAD_Y = 6
 local TRAY_GAP, TRAY_H = 6, 22
-local STATUS_GAP, STATUS_SIZE, STATUS_PAD = 6, 10, 4
+local STATUS_GAP, STATUS_SIZE, STATUS_PAD = 6, 12, 4
 local OFF_ALPHA = 0.5
 -- Frame levels above previewFrame: backdrop hits, accent-line hits, slots,
 -- clock and readout hits. The off cover sits above all of them.
@@ -510,7 +510,7 @@ function ns.TopBar.BuildPreviewHeader(parent, width)
         statusText = parent:CreateFontString(nil, "OVERLAY")
         statusText:SetFont(STANDARD_TEXT_FONT, STATUS_SIZE, "OUTLINE")
         statusText:SetJustifyH("CENTER")
-        statusText:SetTextColor(0.6, 0.6, 0.6, 1)
+        statusText:SetTextColor(0.87, 0.87, 0.87, 1)
     end
     statusText:SetParent(parent)
     statusText:ClearAllPoints()
