@@ -155,9 +155,8 @@ ns.EUIPages["Top Bar"] = function(parent, yOffset)
     -- The friends qualifier is a CELL of the grid, sitting in the slot
     -- immediately after the friends element's own checkbox, so the two read
     -- as a pair. It is therefore conditional again: no friends element in the
-    -- grid, because its requires() failed, means no qualifier either -- which
-    -- is how it behaved before the grid existed. A press on Friends in the
-    -- preview leads here.
+    -- grid, because its requires() failed, means no qualifier either. A press
+    -- on Friends in the preview leads here.
     --
     -- The tooltip rides a hit frame anchored to the slot's generic label, and
     -- the checkbox branch hides that label while drawing its own. The hit frame

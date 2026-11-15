@@ -88,11 +88,10 @@ local function Build()
     holder:Hide()
     holder:SetScript("OnEvent", function() ns.TopBar.ArrangeEnd("combat") end)
 
-    -- Follows UIParent's size, which changes with the UI scale and with the
-    -- window, both of which move the bar without an Apply. EllesmereUI's own
-    -- scale path fires no event, so a
-    -- size watch is the one signal that covers all of them. A child of the
-    -- holder, so it is shown only while the mode is on, and it takes no mouse.
+    -- The UI scale and the window size move the bar without an Apply, and
+    -- EllesmereUI's own scale path fires no event, so UIParent's size is the
+    -- one signal that covers them all. A child of the holder, so it runs only
+    -- while the mode is on.
     local watch = CreateFrame("Frame", nil, holder)
     watch:SetAllPoints(UIParent)
     watch:SetScript("OnSizeChanged", function() ns.TopBar.ArrangeQueueRedraw() end)
@@ -202,9 +201,8 @@ local function Draw(p)
     -- The tray is sized to its content first, so Done, anchored to its right
     -- edge, never sits over an icon. Tray, Done and the status line are one
     -- block, centered on the bar but kept on screen: a saved spot can put a
-    -- narrow bar near an edge. Only this block moves; the handles stay on the
-    -- bar. The status line keeps its own width, centered in the block, so a
-    -- wide tray never changes where its text wraps.
+    -- narrow bar near an edge. The status line keeps its own width, so a wide
+    -- tray never changes where its text wraps.
     Drag.FillTray(tray, surface, TRAY_MIN_W)
     local rowW = (tray:GetWidth() or TRAY_MIN_W) + DONE_GAP + DONE_W
     local blockW = math.max(rowW, STATUS_W)
@@ -269,8 +267,7 @@ function ns.TopBar.ArrangeRedraw()
 end
 
 -- Next frame, so the bar's rect is read after Apply's layout, and once per
--- frame however many Applies a slider drag makes. Apply calls this on every
--- run; while the mode is off it returns at once.
+-- frame however many Applies a slider drag makes.
 function ns.TopBar.ArrangeQueueRedraw()
     if not active or redrawQueued then return end
     redrawQueued = true

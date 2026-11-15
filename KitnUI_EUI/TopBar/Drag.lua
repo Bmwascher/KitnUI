@@ -25,7 +25,7 @@ local SOURCE_ALPHA = 0.3
 -- chip: { frame, button, surface, x, y, watch }. It owns the gesture until
 -- its own button is released on its own frame, or it is cancelled.
 local press
-local drag    -- the drag in progress
+local drag
 local ghost
 
 local function Label(id)
@@ -245,12 +245,9 @@ local function Moved(p)
     return dx * dx + dy * dy >= THRESHOLD * THRESHOLD
 end
 
--- Every press is watched until its button comes up, wherever that happens,
--- so a release outside its frame or the window still closes it. Only a frame
--- hidden while held stops its watch, and then its release is lost. That
--- record is stale when the same button goes down again (it cannot without
--- first coming up), when its button is up, or when its frame is hidden; it is
--- dropped here before anything else is decided.
+-- A frame hidden while held stops its watch, so its release is lost. The
+-- press record is stale when the same button goes down again, when its button
+-- is up, or when its frame is hidden.
 local function DropStale(button)
     local p = press
     if p and (p.button == button or not IsMouseButtonDown(p.button) or not p.frame:IsVisible()) then
@@ -259,8 +256,7 @@ local function DropStale(button)
 end
 
 -- The press, closed, when this release is its owner's: the same frame and
--- the same button. Any other release, of an ignored, cancelled or already
--- resolved press, gets nil and does nothing.
+-- the same button. Any other release gets nil.
 local function TakeRelease(frame, button)
     local p = press
     if not (p and p.frame == frame and p.button == button) then return nil end
@@ -319,8 +315,6 @@ local function EndDrag()
     return d
 end
 
--- Moves the ghost and resolves the target under the pointer. Feedback runs
--- only when the target changes.
 local function Track(d)
     local cx, cy = GetCursorPosition()
     local ui = UIParent:GetEffectiveScale()
@@ -342,11 +336,9 @@ local function Track(d)
     end
 end
 
--- Ends the drag at its release: on the target its caller has just resolved
--- at the pointer with Track, or with no write. The tick and the source's
--- OnMouseUp call it, whichever sees the release first; drag is nil for the
--- other. EndDrag sets the hover and status for the pointer; a commit redraws
--- and sets them again for the new layout.
+-- The caller resolves the target with Track first. The tick and the source's
+-- OnMouseUp both call this; whichever sees the release first ends the drag,
+-- and drag is nil for the other.
 local function FinishDrag()
     local d = drag
     if not d then return end
@@ -365,14 +357,10 @@ local function Tick()
     if not IsMouseButtonDown("LeftButton") then FinishDrag() end
 end
 
--- Opens the one press, or returns nil and records nothing: while a drag or
--- another live press is in progress every press is ignored, and so is its
--- release. During a drag, a left press, or any press with the left button
--- up, proves the drag's release already happened unseen (the left button
--- cannot go down again while the drag holds it). Where it was released is
--- not known, so the drag ends with no write, like every other drag that ends
--- without a seen release, and that press is ignored too: it never continues
--- the drag.
+-- Opens the one press, or returns nil: while a drag or another live press is
+-- in progress every press is ignored, and so is its release. During a drag, a
+-- left press, or any press with the left button up, proves the drag's release
+-- happened unseen. Where is not known, so the drag ends with no write.
 local function StartPress(frame, button, surface)
     if drag and (button == "LeftButton" or not IsMouseButtonDown("LeftButton")) then
         EndDrag()
@@ -541,8 +529,6 @@ local function TrayChip(tray, id, surface)
     return c
 end
 
--- The label, every switched-off launcher this client can show, in registry
--- order, then a chip for the clock and the FPS readout when they are off.
 -- With minWidth, the tray is sized to its content and never narrower than
 -- that; without it, the tray keeps the size the caller gave it. Returns the
 -- width the content needs.

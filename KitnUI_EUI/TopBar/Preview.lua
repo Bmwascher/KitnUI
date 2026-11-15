@@ -62,11 +62,10 @@ local function HoverStatus(text)
     SetStatus(text)
 end
 
--- Apply places the bar and the FPS readout from their saved spots with no link
--- test, and EllesmereUI puts a linked one back on its link only a frame or two
--- later, from a deferred SetPoint check. Putting each linked one back now, in
--- the same frame, makes a rect read right after an Apply show where it will
--- rest. The bar holds secure buttons and the readout hangs off it, so in
+-- Apply places the bar and the FPS readout from their saved spots, and
+-- EllesmereUI puts a linked one back on its link only a frame or two later.
+-- Putting it back now makes a rect read right after an Apply show where it
+-- will rest. The bar holds secure buttons and the readout hangs off it, so in
 -- combat both are left alone and a read may be a frame early.
 local function HoldLink(EUI, key)
     local ok, linked = pcall(EUI.IsAnchored, key)
@@ -328,7 +327,7 @@ local function Paint()
     end
 end
 
--- The whole layout pass. Returns the header height in the parent's units.
+-- Returns the header height in the parent's units.
 local function Layout()
     -- A press or drag here was measured against the layout about to go.
     Drag.CancelSurface(surface)

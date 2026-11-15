@@ -92,10 +92,9 @@ local faceCache = setmetatable({}, { __mode = "k" })
 
 -- The widest time the font can draw in the chosen format, so the clock panel
 -- never changes as time passes. The player picks the font, so no fixed string
--- is the widest. Fifteen measurements when the font, size, flags or the
--- 12/24-hour switch changed; otherwise none. A zero measure (a font not yet
--- loaded) is used once and never kept, so the next call measures again. Puts
--- `live` back either way.
+-- is the widest. Measured only when the font, size, flags or the 12/24-hour
+-- switch changed. A zero measure (a font not yet loaded) is never kept, so
+-- the next call measures again. Puts `live` back either way.
 function ns.TopBar.ClockFaceWidth(fs, live)
     local use24h = Get("tbUse24h", ns.EUI_DEFAULTS.tbUse24h) and true or false
     local font, size, flags = fs:GetFont()
