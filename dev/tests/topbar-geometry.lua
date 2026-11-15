@@ -125,9 +125,9 @@ eq(g5.H, 45, "large clock: the clock sets the height")
 eq(g5.panels.left.y, 12.5, "large clock: the sides centered")
 
 -- Fit: never above 1, no floor.
-local brandon = G.Bar({ iconSize = 22, spacing = 4, left = ids("L", 5), right = ids("R", 4),
+local narrow = G.Bar({ iconSize = 22, spacing = 4, left = ids("L", 5), right = ids("R", 4),
     centre = { { id = "clock", w = 120, h = 30 } } })
-eq(G.Fit(brandon, 915), 1, "fit: Brandon's bar shows at full size")
+eq(G.Fit(narrow, 915), 1, "fit: a nine-icon bar shows at full size")
 local worst = G.Bar({ iconSize = 32, spacing = 30, left = ids("L", 18), right = {}, centre = {} })
 near(G.Fit(worst, 915), 915 / 2490, "fit: the worst case the sliders allow")
 near(G.Fit(worst, 10), 10 / 2490, "fit: no lower clamp")
@@ -253,7 +253,7 @@ text, width = G.WidestTime(widths(), 25, true)
 eq(text, "00:00", "time: a negative overhead leaves the face unchanged")
 eq(width, 44, "time: the overhead is never below 0")
 
--- FpsHome: the readout's default spot, Brandon's linked readout, and each
+-- FpsHome: the readout's default spot, a linked readout 1 under, and each
 -- tolerance at and past its edge. y grows upward, as in the game.
 eq(G.FpsHome(0, 100, 0, 98), true, "fps home: the default spot, 2 under the bar")
 eq(G.FpsHome(500, 100, 500, 99), true, "fps home: a readout 1 under, centered")
