@@ -322,8 +322,8 @@ local function Track(d)
     ghost:ClearAllPoints()
     ghost:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx / ui, cy / ui)
     local side, k
-    if d.from ~= "off" and d.surface.OverTray() then
-        side = "off"
+    if d.surface.OverTray() then
+        if d.from ~= "off" then side = "off" end
     else
         local x, y = d.surface.ToBar(cx, cy)
         if x then side, k = Geo.DropTarget(d.g, x, y, d.id) end
