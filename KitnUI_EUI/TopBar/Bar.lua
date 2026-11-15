@@ -208,6 +208,9 @@ end
 -- one place to be right, not two that can drift apart.
 local function Hovered()
     if not bar then return false end
+    -- The arrange mode's handles cover the bar, so it counts as hovered and
+    -- stays revealed, through every Apply, until the mode ends.
+    if bar._arranging then return true end
     return bar:IsMouseOver()
         or (leftPanel and leftPanel:IsMouseOver())
         or (centrePanel and centrePanel:IsMouseOver())
@@ -416,7 +419,11 @@ local function ApplyIconColors()
     for _, btn in pairs(buttons) do
         if btn._icon then
             btn:SetScript("OnUpdate", nil)
-            if btn:IsMouseOver() then
+            if bar and bar._arranging then
+                -- The handles hold the mouse, so no OnLeave would undo a hover tint.
+                btn._icon:SetVertexColor(REST_R, REST_G, REST_B)
+                btn._icon:SetAlpha(0)
+            elseif btn:IsMouseOver() then
                 btn._icon:SetVertexColor(AccentRGB())
             else
                 btn._icon:SetVertexColor(REST_R, REST_G, REST_B)
@@ -782,6 +789,8 @@ function ns.TopBar.Apply()
     WireSecureAttributes()
     LayoutPanels()
     FitBarWidth()
+    -- Returns at once unless the arrange mode is on.
+    if ns.TopBar.ArrangeQueueRedraw then ns.TopBar.ArrangeQueueRedraw() end
 end
 
 ---------------------------------------------------------------------------------
@@ -799,6 +808,22 @@ end
 
 function ns.TopBar.Frame()
     return bar
+end
+
+-- The arrange mode draws copies of the launcher icons over the bar, so the
+-- real art goes transparent meanwhile. A texture's alpha is not protected,
+-- so this also runs in combat, which is when the mode can end.
+function ns.TopBar.SetIconsHidden(on)
+    for _, btn in pairs(buttons) do
+        if btn._icon then btn._icon:SetAlpha(on and 0 or 1) end
+    end
+end
+
+-- Keeps a faded bar revealed under the handles, and lets it fade again after.
+function ns.TopBar.SetArranging(on)
+    if not bar then return end
+    bar._arranging = on and true or false
+    if bar._arranging then FadeReveal() else FadeConceal() end
 end
 
 -- ApplyPosition falls back to the default top-centre anchor whenever tbPos is
@@ -866,6 +891,7 @@ local barElement
 local function OnUnlock(active)
     unlockOn = active == true
     if barElement then barElement.noInitHook = unlockOn end
+    if unlockOn and ns.TopBar.ArrangeEnd then ns.TopBar.ArrangeEnd("unlock") end
     if unlockOn or not bar then return end
     if InCombatLockdown() then Defer() return end
     ns.TopBar.PlaceAfterSession("KitnUI_TopBar", ApplyPosition)

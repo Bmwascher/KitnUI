@@ -205,17 +205,25 @@ ns.EUIPages["Top Bar"] = function(parent, yOffset)
     end
     CloseGrid(y)
 
-    -- Cross-panel drag can empty one side completely with no other way back.
-    -- This restores ARRANGEMENT only -- it must never touch tbOff, which
-    -- elements are switched on is a separate concern the checkboxes above
-    -- already own.
-    _, h = W:WideButton(parent, "Reset Icon Arrangement", y, function()
-        local d = ns.TopBar.DEFAULT_ORDER
-        if not (d and d.left and d.centre and d.right) then return end
-        ns.TopBar.SetOrder(d.left, d.centre, d.right)
-        ns.TopBar.Apply()
-        Redraw()
-    end);                                                                          y = y - h
+    -- Arrange works on the real bar, out of combat. Reset restores ARRANGEMENT
+    -- only -- it must never touch tbOff, which the checkboxes above own.
+    _, h = W:DualRow(parent, y,
+        { type = "labeledButton", text = "Arrange On The Bar", buttonText = "Arrange", width = 100,
+          tooltip = "Lays drag handles over the Top Bar at the top of your screen, so you can arrange the bar where it lives. Out of combat only: combat ends it.",
+          disabled = function() return not ns.TopBar.Enabled() end,
+          onClick = function()
+              if ns.TopBar.ArrangeToggle then ns.TopBar.ArrangeToggle() end
+          end },
+        { type = "labeledButton", text = "Reset Icon Arrangement", buttonText = "Reset", width = 100,
+          tooltip = "Puts every icon back on its starting side and place. Icons you switched off stay off.",
+          onClick = function()
+              local d = ns.TopBar.DEFAULT_ORDER
+              if not (d and d.left and d.centre and d.right) then return end
+              ns.TopBar.SetOrder(d.left, d.centre, d.right)
+              ns.TopBar.Apply()
+              Redraw()
+          end }
+    );                                                                             y = y - h
 
     local appHdr
     appHdr, h = W:SectionHeader(parent, "APPEARANCE", y);                          y = y - h

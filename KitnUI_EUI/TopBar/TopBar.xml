@@ -11,4 +11,5 @@
     <Script file="Drag.lua" />
     <Script file="Options.lua" />
     <Script file="Preview.lua" />
+    <Script file="ArrangeMode.lua" />
 </Ui>
