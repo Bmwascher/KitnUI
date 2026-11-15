@@ -99,8 +99,8 @@ read_globals = {
     "GetSpecializationInfoForClassID",
     "GetSpecializationInfoByID",  -- the part list's tooltips name a Cooldown Manager spec
 
-    -- Combat lockdown
-    "InCombatLockdown",
+    -- Combat lockdown, and the player's combat flag the arrange mode's start checks
+    "InCombatLockdown", "UnitAffectingCombat",
 
     -- Reports an EllesmereUI error without unwinding the profile sequence
     "geterrorhandler",

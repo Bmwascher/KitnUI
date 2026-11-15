@@ -138,17 +138,19 @@ end
 
 -- The bar's last geometry and its measured rect, or nil when it cannot be
 -- placed: switched off, not built, hidden, or a rect the client does not
--- report (GetCenter and GetTop may return nothing). A linked bar or readout is
--- put back on its link first, since Apply left it on its saved spot and
--- EllesmereUI moves it back only a frame or two later, with no Apply after
--- it to queue another redraw.
+-- report or reports as secret (a link to a frame placed by protected data). A
+-- linked bar or readout is put back on its link first, since Apply left it on
+-- its saved spot and EllesmereUI moves it back only a frame or two later,
+-- with no Apply after it to queue another redraw.
 local function Placement()
     if ns.TopBar.HoldLinks then ns.TopBar.HoldLinks() end
     local bar = ns.TopBar.Frame()
     local g = ns.TopBar.BarGeometry and ns.TopBar.BarGeometry()
     if not (ns.TopBar.Enabled() and bar and g and bar:IsVisible()) then return nil end
+    local Plain = ns.EUIPlain
     local cx, cy = bar:GetCenter()
-    local top, bottom = bar:GetTop(), bar:GetBottom()
+    cx, cy = Plain(cx), Plain(cy)
+    local top, bottom = Plain(bar:GetTop()), Plain(bar:GetBottom())
     if not (cx and cy and top and bottom) then return nil end
     return { g = g, cx = cx, cy = cy, top = top, bottom = bottom }
 end
@@ -192,7 +194,7 @@ local function Draw(p)
     local low = bottom
     local sys = _G.KitnUITopBarSys
     if sys and sys:IsShown() then
-        local sysTop, sysBottom = sys:GetTop(), sys:GetBottom()
+        local sysTop, sysBottom = ns.EUIPlain(sys:GetTop()), ns.EUIPlain(sys:GetBottom())
         if sysTop and sysBottom and math.abs(sysTop - bottom) <= Geo.FPS_HOME_GAP
             and sysBottom < low then
             low = sysBottom
@@ -280,7 +282,9 @@ end
 -- Every check that can refuse runs before anything changes, so a refused
 -- start leaves nothing to undo; a draw that fails after it is undone at once.
 local function Start()
-    if InCombatLockdown() then
+    -- The lockdown can begin a moment after the combat event that ends the
+    -- mode, so the player's own combat flag refuses a start in between.
+    if InCombatLockdown() or UnitAffectingCombat("player") then
         UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, 1, 0.1, 0.1, 1, 3)
         return
     end
