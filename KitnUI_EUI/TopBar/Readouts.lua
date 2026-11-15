@@ -12,6 +12,7 @@ if ns.EUI_INERT then return end
 ns.TopBar = ns.TopBar or {}
 
 local Get, Set = ns.TopBar.Get, ns.TopBar.Set
+local Geo = ns.TopBar.Geometry
 
 ---------------------------------------------------------------------------------
 -- Readout colours. The FPS and latency numbers are plain white. A green/amber/
@@ -58,25 +59,7 @@ end
 
 local clockText
 
-local CLOCK_PAD = 6
-
--- The clock button cannot be sized from tbIconSize like the launchers: its
--- content is text at tbClockSize, which is wider and taller than any icon.
--- Bar.lua's ApplySize calls this after its generic pass, so the centre panel
--- and FitBarWidth measure the real rendered width. GetStringWidth on an
--- empty FontString returns 0, so this only matters once ApplyReadoutFonts
--- has already set the text — which, in Apply()'s own call order, it always
--- has by the time ApplySize runs.
-function ns.TopBar.SizeClockButton()
-    local btn = _G.KitnUITopBar_clock
-    if not (btn and clockText) then return end
-    -- Padding is asymmetric on purpose: a full CLOCK_PAD on each side
-    -- horizontally, half that vertically. The bar's height is driven by the
-    -- tallest panel, so vertical padding on the clock pushes the whole bar
-    -- taller, while horizontal padding only widens the centre panel.
-    btn:SetSize(clockText:GetStringWidth() + CLOCK_PAD * 2,
-                clockText:GetStringHeight() + CLOCK_PAD)
-end
+local CLOCK_PAD = Geo.CLOCK_PAD
 
 -- Split out of ClockString so the clock's own tooltip can print realm time and
 -- local time side by side in the same 12h/24h style the face is using.
@@ -90,6 +73,8 @@ local function FormatHM(hour, minute)
     return format("%d:%02d %s", h12, minute, hour < 12 and "AM" or "PM")
 end
 
+ns.TopBar.FormatHM = FormatHM
+
 local function ClockString()
     if Get("tbServerTime", ns.EUI_DEFAULTS.tbServerTime) then
         return FormatHM(GetGameTime())
@@ -100,6 +85,48 @@ end
 local function UpdateClock()
     if not clockText then return end
     clockText:SetText(ClockString())
+end
+
+-- Keyed by FontString, so the bar's clock and the preview's each keep their own.
+local faceCache = setmetatable({}, { __mode = "k" })
+
+-- The widest time the font can draw in the chosen format, so the clock panel
+-- never changes as time passes. The player picks the font, so no fixed string
+-- is the widest. Fifteen measurements when the font, size, flags or the
+-- 12/24-hour switch changed; otherwise none. A zero measure (a font not yet
+-- loaded) is used once and never kept, so the next call measures again. Puts
+-- `live` back either way.
+function ns.TopBar.ClockFaceWidth(fs, live)
+    local use24h = Get("tbUse24h", ns.EUI_DEFAULTS.tbUse24h) and true or false
+    local font, size, flags = fs:GetFont()
+    local key = tostring(font) .. "|" .. tostring(size) .. "|" .. tostring(flags) .. "|" .. tostring(use24h)
+    local hit = faceCache[fs]
+    if not (hit and hit.key == key) then
+        local widths = {}
+        for _, glyph in ipairs(Geo.TIME_GLYPHS) do
+            fs:SetText(glyph)
+            widths[glyph] = fs:GetStringWidth() or 0
+        end
+        fs:SetText("00")
+        local text, w = Geo.WidestTime(widths, fs:GetStringWidth() or 0, use24h)
+        fs:SetText(text)
+        local measured = fs:GetStringWidth() or 0
+        if measured > w then w = measured end
+        hit = { key = key, w = w, h = fs:GetStringHeight() or 0 }
+        if hit.w > 0 and hit.h > 0 then faceCache[fs] = hit else faceCache[fs] = nil end
+    end
+    if live then fs:SetText(live) end
+    return hit.w, hit.h
+end
+
+-- Bar.lua's ApplySize calls this after its generic pass. Padding is a full
+-- CLOCK_PAD each side but half of it in height: the tallest panel sets the
+-- bar's height.
+function ns.TopBar.SizeClockButton()
+    local btn = _G.KitnUITopBar_clock
+    if not (btn and clockText) then return end
+    local w, h = ns.TopBar.ClockFaceWidth(clockText, ClockString())
+    btn:SetSize(w + CLOCK_PAD * 2, h + CLOCK_PAD)
 end
 
 ---------------------------------------------------------------------------------
@@ -150,10 +177,10 @@ local function BuildSysText(fps, home)
     local accentHex = Hex(ar, ag, ab)
     local fpsStr = fps and format("|cff%s%d|r", WHITE_HEX, fps) or "|cff808080--|r"
     local msStr  = home and format("|cff%s%d|r", WHITE_HEX, home) or "|cff808080--|r"
-    -- Upper case. Preview.lua's FPS_STRING measures the same case, so the two
-    -- must be changed together.
     return format("%s |cff%sFPS|r  %s |cff%sMS|r", fpsStr, accentHex, msStr, accentHex)
 end
+
+ns.TopBar.SysText = BuildSysText
 
 local function UpdateSys()
     if not sysText then return end
@@ -449,10 +476,10 @@ function ns.TopBar.RefreshEUIMinimap()
                 sysFrame:HookScript("OnHide", RefreshMinimapSuppression)
             end
             -- The clock button, for the same reason the bar frame above is
-            -- followed: LayoutSide owns whether it is drawn, and the
+            -- followed: LayoutPanels owns whether it is drawn, and the
             -- suppression decides from that rather than from the setting. Its
             -- Hide can land a whole Apply after the decision that queued it,
-            -- because LayoutSide runs in the protected half.
+            -- because LayoutPanels runs in the protected half.
             local clockBtn = _G.KitnUITopBar_clock
             if clockBtn then
                 clockBtn:HookScript("OnShow", RefreshMinimapSuppression)
@@ -1245,8 +1272,7 @@ function ns.TopBar.ClockTooltip(tt)
     end
 end
 
--- Badge FontStrings. Fixed size, like CLOCK_PAD above: not exposed as a setting.
-local BADGE_SIZE = 10
+local BADGE_SIZE = Geo.BADGE_SIZE
 
 local friendsText, guildText
 

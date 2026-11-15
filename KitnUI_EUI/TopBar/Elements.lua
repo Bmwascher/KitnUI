@@ -892,8 +892,9 @@ local function CreatePortalFlyout()
 
     local bg = portalFlyout:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    -- Bar.lua's own panel colour: the flyout has to match the bar it hangs off.
-    bg:SetColorTexture(0.03, 0.03, 0.04, 0.95)
+    -- The bar's own panel color: the flyout has to match the bar it hangs off.
+    local geo = ns.TopBar.Geometry
+    bg:SetColorTexture(geo.PANEL_R, geo.PANEL_G, geo.PANEL_B, 0.95)
 
     -- The host's border, when the host offers it. The colour differs between the
     -- two call sites on purpose: the FLYOUT gets a faint white hairline so the
@@ -1018,11 +1019,11 @@ local function TogglePortalFlyout(anchorBtn)
     -- HookScript, not SetScript, so this cannot discard an OnHide handler some
     -- other file wires onto the same frame. Hooking the LAUNCHER button's OnHide
     -- catches every path that makes the button disappear out from under an open
-    -- flyout: HideBar() hiding the whole bar, LayoutSide hiding this one button
-    -- when portals is switched off. In each the button is simply gone -- no
-    -- combat transition fires the state driver above, and Escape has nothing
-    -- left to close -- so without this the flyout would sit on screen until the
-    -- player entered combat once or reloaded.
+    -- flyout: HideBar() hiding the whole bar, LayoutPanels hiding this one
+    -- button when portals is switched off. In each the button is simply gone:
+    -- no combat transition fires the state driver above, and Escape has
+    -- nothing left to close, so without this the flyout would sit on screen
+    -- until the player entered combat once or reloaded.
     --
     -- This is a hook on the BUTTON, not a reparent of the FLYOUT under it.
     -- Hiding a parent only hides a child visually; it does not flip the child's

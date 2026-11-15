@@ -92,7 +92,8 @@ local function boot()
         EUIPlain = function(v) return v end,
     }
     for _, file in ipairs({
-        "KitnUI_EUI/XPBar/Math.lua", "KitnUI_EUI/TopBar/Bar.lua", "KitnUI_EUI/TopBar/Readouts.lua",
+        "KitnUI_EUI/XPBar/Math.lua", "KitnUI_EUI/TopBar/Geometry.lua", "KitnUI_EUI/TopBar/Bar.lua",
+        "KitnUI_EUI/TopBar/Readouts.lua",
     }) do
         assert(loadfile(file))("KitnUI_EUI", loaded)
     end
@@ -283,6 +284,43 @@ do
     eq(late.point[1], "TOPLEFT", "and then held")
     session(false)
     eq(late.point[1], "TOP", "and closing places it again")
+end
+
+-- The bar keeps the shape it laid out, and the clock face is sized to the
+-- widest time the font's digits can form, measured once per font.
+do
+    local T = ns.TopBar
+    check(type(T.Visible) == "function", "one visibility rule is published")
+    check(type(T.VisibleSides) == "function", "the visible sides are published")
+    check(type(T.BarGeometry) == "function" and T.BarGeometry() ~= nil, "the bar keeps the geometry it laid out")
+    check(type(T.FormatHM) == "function", "the clock format is published")
+    check(type(T.SysText) == "function", "the readout text is published")
+    check(type(T.ClockFaceWidth) == "function", "the clock face width is published")
+    if type(T.ClockFaceWidth) == "function" then
+        local widths = { ["0"] = 10, ["1"] = 6, ["2"] = 8, ["3"] = 8, ["4"] = 8, ["5"] = 11,
+            ["6"] = 8, ["7"] = 8, ["8"] = 8, ["9"] = 12, [":"] = 4, [" AM"] = 30, [" PM"] = 28,
+            ["00"] = 20 }
+        local sets, shown = 0, ""
+        local fs = {
+            GetFont = function() return "font", 24, "OUTLINE" end,
+            SetText = function(_, t) sets = sets + 1; shown = t end,
+            GetStringWidth = function() return widths[shown] or 0 end,
+            GetStringHeight = function() return 20 end,
+        }
+        settings.tbUse24h = true
+        local w, h = T.ClockFaceWidth(fs, "18:30")
+        eq(w, 10 + 12 + 4 + 11 + 12, "24-hour: the widest the digits form, 09:59")
+        eq(h, 20, "the face's height")
+        eq(shown, "18:30", "the live text is put back")
+        eq(sets, 16, "fifteen measurements and the live text")
+        sets = 0
+        T.ClockFaceWidth(fs, "18:31")
+        eq(sets, 1, "the same font is not measured again")
+        settings.tbUse24h = false
+        w = T.ClockFaceWidth(fs, "6:30 PM")
+        eq(w, 6 + 10 + 4 + 11 + 12 + 30, "12-hour: 10:59 AM")
+        settings.tbUse24h = nil
+    end
 end
 
 print(string.format("%d checks, %d failures", checks, failures))

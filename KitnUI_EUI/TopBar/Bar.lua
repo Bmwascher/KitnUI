@@ -11,6 +11,8 @@ if ns.EUI_INERT then return end
 
 ns.TopBar = ns.TopBar or {}
 
+local Geo = ns.TopBar.Geometry
+
 ---------------------------------------------------------------------------------
 -- Storage helpers. These are the only functions permitted to touch the
 -- settings table for a tb* key. No other file calls ns.EUISettings() for one.
@@ -79,6 +81,29 @@ function ns.TopBar.SetOff(id, v)
     s.tbOff = next_
 end
 
+-- One visibility rule for the bar, the preview and the arrange mode.
+function ns.TopBar.Visible(id)
+    local el = ns.TopBar.ById and ns.TopBar.ById[id]
+    if not el then return false end
+    if ns.TopBar.IsOff(id) then return false end
+    if el.requires and not el.requires() then return false end
+    return true
+end
+
+-- The visible ids of each side, in stored order, each id once.
+function ns.TopBar.VisibleSides(order)
+    local out, seen = { left = {}, right = {} }, {}
+    for _, side in ipairs({ "left", "right" }) do
+        for _, id in ipairs(order[side]) do
+            if not seen[id] and ns.TopBar.Visible(id) then
+                seen[id] = true
+                out[side][#out[side] + 1] = id
+            end
+        end
+    end
+    return out
+end
+
 ---------------------------------------------------------------------------------
 -- Frame
 ---------------------------------------------------------------------------------
@@ -89,22 +114,17 @@ end
 local bar, leftPanel, centrePanel, rightPanel
 local fitPending = false
 local buttons = {}
+local LayoutPanels
 
 -- Mouseover fade: the AnimationGroup/Animation pair, built once in
 -- EnsureCreated so PlayFade only ever has to Play() it.
 local fadeGroup, fadeAnim
 
--- Outer edge cushion for the bar's own bounding box, kept separate from
--- tbSpacing's user-configurable inter-element gap.
-local PAD = 8
--- Button footprint around the icon texture, on top of tbIconSize.
-local BTN_PAD = 8
--- Vertical inset at each end of the centre divider, so it stops short of the
--- panel's own accent line rather than crossing it.
-local DIVIDER_INSET = 2
--- How much of the accent's alpha the divider keeps. Fixed by the design and
--- deliberately not exposed: this is a separator, not a second accent line.
-local DIVIDER_DIM = 0.35
+-- Shared with the preview and the arrange mode through Geometry.lua.
+local PAD = Geo.PAD
+local BTN_PAD = Geo.BTN_PAD
+local DIVIDER_INSET = Geo.DIVIDER_INSET
+local DIVIDER_DIM = Geo.DIVIDER_DIM
 
 -- Icon rest tint and the hover tween. TWEEN_TIME is fixed by the design and
 -- deliberately not exposed as a setting.
@@ -218,7 +238,7 @@ local function CreatePanel(suffix)
 
     local bg = p:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(p)
-    bg:SetColorTexture(0.03, 0.03, 0.04, 0.85)
+    bg:SetColorTexture(Geo.PANEL_R, Geo.PANEL_G, Geo.PANEL_B, 0.85)
     p._bg = bg
 
     local accent = p:CreateTexture(nil, "OVERLAY")
@@ -370,7 +390,7 @@ local function ApplyPanelColors()
 
     for _, panel in ipairs({ leftPanel, centrePanel, rightPanel }) do
         if panel._bg then
-            panel._bg:SetColorTexture(0.03, 0.03, 0.04, opacity)
+            panel._bg:SetColorTexture(Geo.PANEL_R, Geo.PANEL_G, Geo.PANEL_B, opacity)
             if backdrop then panel._bg:Show() else panel._bg:Hide() end
         end
         if panel._accent then panel._accent:SetColorTexture(r, g, b, accentA) end
@@ -467,71 +487,70 @@ local function WireSecureAttributes()
     end
 end
 
--- Positions the visible buttons of one panel left-to-right from its own LEFT
--- edge, skipping any id with no matching definition, any id switched off via
--- tbOff, and any element whose `requires` says no (kitnessentials is absent,
--- not greyed out, when it is not loaded). Returns the panel's content width,
--- which is zero when nothing was laid out.
-local function LayoutSide(panel, order, size, spacing)
-    local x, tallest = 0, size
-    for _, id in ipairs(order) do
-        local el  = ns.TopBar.ById[id]
+-- The shape LayoutPanels last drew. The arrange mode places its handles on it.
+local lastGeometry
+
+function ns.TopBar.BarGeometry()
+    return lastGeometry
+end
+
+-- The visible ids that have a button on this client.
+local function Placed(list)
+    local out = {}
+    for _, id in ipairs(list) do
+        if buttons[id] then out[#out + 1] = id end
+    end
+    return out
+end
+
+-- Sizes the three panels and places every button from Geometry.Bar; a button
+-- that is off, undefined or refused by its requires() is hidden. The center
+-- anchors to the bar's own center, which the TOP anchor keeps screen-centered,
+-- and the sides hang off it by the gap.
+function LayoutPanels()
+    if not (bar and leftPanel and centrePanel and rightPanel) then return end
+    local order = ns.TopBar.Order()
+    local sides = ns.TopBar.VisibleSides(order)
+    local spec = {
+        iconSize = Get("tbIconSize", ns.EUI_DEFAULTS.tbIconSize),
+        spacing  = Get("tbSpacing", ns.EUI_DEFAULTS.tbSpacing),
+        left = Placed(sides.left), right = Placed(sides.right), centre = {},
+    }
+    for _, id in ipairs(order.centre) do
         local btn = buttons[id]
-        if el and btn and not ns.TopBar.IsOff(id) and (not el.requires or el.requires()) then
+        if btn and ns.TopBar.Visible(id) then
+            spec.centre[#spec.centre + 1] = { id = id, w = btn:GetWidth(), h = btn:GetHeight() }
+        end
+    end
+    local g = Geo.Bar(spec)
+    lastGeometry = g
+
+    local panels = { left = leftPanel, centre = centrePanel, right = rightPanel }
+    for side, panel in pairs(panels) do
+        panel:SetSize(g.panels[side].w, g.panels[side].h)
+    end
+    for id, btn in pairs(buttons) do
+        local slot = g.slots[id]
+        if slot then
             btn:Show()
             btn:ClearAllPoints()
-            btn:SetPoint("LEFT", panel, "LEFT", x, 0)
-            -- Real width and height, not the uniform icon size. The clock
-            -- button is sized from its own rendered text by SizeClockButton
-            -- and is wider and taller than any launcher.
-            local w, h = btn:GetWidth(), btn:GetHeight()
-            x = x + w + spacing
-            if h > tallest then tallest = h end
-        elseif btn then
+            btn:SetPoint("LEFT", panels[slot.side], "LEFT", slot.x - g.panels[slot.side].x, 0)
+        else
             btn:Hide()
         end
     end
-    local width = x
-    if width > 0 then width = width - spacing end
-    panel:SetSize(math.max(1, width), tallest)
-    return width
-end
 
-local function LayoutPanels()
-    if not (bar and leftPanel and centrePanel and rightPanel) then return end
-    local size    = Get("tbIconSize", ns.EUI_DEFAULTS.tbIconSize) + BTN_PAD
-    local spacing = Get("tbSpacing", ns.EUI_DEFAULTS.tbSpacing)
-    local order   = ns.TopBar.Order()
-
-    LayoutSide(leftPanel, order.left, size, spacing)
-    local centreW = LayoutSide(centrePanel, order.centre, size, spacing)
-    LayoutSide(rightPanel, order.right, size, spacing)
-
-    -- A centre that laid out nothing becomes the divider's own strip: one
-    -- spacing wide, with both side gaps closed, so the last left icon sits
-    -- exactly tbSpacing from the first right icon and the three backdrops read
-    -- as one bar. Keyed on the measured width rather than on the clock, so a
-    -- centre holding anything at all keeps its gaps.
-    --
-    -- SetWidth, not SetSize: LayoutSide has just set the height, and for an
-    -- empty panel that is already the launcher panels' own height.
-    local collapsed = centreW <= 0
-    if collapsed then centrePanel:SetWidth(spacing) end
     if centrePanel._divider then
-        if collapsed then centrePanel._divider:Show()
+        if g.divider then centrePanel._divider:Show()
         else centrePanel._divider:Hide() end
     end
-    local gap = collapsed and 0 or spacing
 
-    -- Centre anchors to the bar's own centre, which SetPoint("TOP", UIParent,
-    -- "TOP", ...) already keeps screen-centred regardless of the width of
-    -- either side. Left and right hang off it by the gap resolved above.
     centrePanel:ClearAllPoints()
     centrePanel:SetPoint("TOP", bar, "TOP", 0, 0)
     leftPanel:ClearAllPoints()
-    leftPanel:SetPoint("RIGHT", centrePanel, "LEFT", -gap, 0)
+    leftPanel:SetPoint("RIGHT", centrePanel, "LEFT", -g.gap, 0)
     rightPanel:ClearAllPoints()
-    rightPanel:SetPoint("LEFT", centrePanel, "RIGHT", gap, 0)
+    rightPanel:SetPoint("LEFT", centrePanel, "RIGHT", g.gap, 0)
 end
 
 -- Protected: the bar parents secure buttons, so Hide() on it is protected too.
