@@ -841,6 +841,7 @@ end
 -- ApplyProfileData into ns.EUIQueueReapply, so registering here is enough.
 ns.EUIRegisterReapply(function()
     ns.TopBar.Apply()
+    if ns.TopBar.RefreshSurfaces then ns.TopBar.RefreshSurfaces() end
 end)
 
 ---------------------------------------------------------------------------------

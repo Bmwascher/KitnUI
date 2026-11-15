@@ -8,6 +8,7 @@
     <Script file="Geometry.lua" />
     <Script file="Bar.lua" />
     <Script file="Readouts.lua" />
+    <Script file="Drag.lua" />
     <Script file="Options.lua" />
     <Script file="Preview.lua" />
 </Ui>
